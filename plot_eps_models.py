@@ -28,8 +28,9 @@ def plot_permittivity(ax, z, points):
     ax.plot(fg, lorentz_eps(fg, 'c').real, '-', color=BLUE, lw=2, label='phonon model, Schubert 2016')
     ax.plot(fg, eps_model('lorentz', phonon, fg), '--', color=BLUE, lw=2,
             label=f'this work, phonon shape with fitted level ({phonon[0]:.2f} at 0 THz)')
+    sign = '+' if line[1] >= 0 else '-'
     ax.plot(f, eps_model('linear', line, f), '-', color=VERM, lw=3,
-            label=f'this work, straight line: {line[0]:.2f} {"+" if line[1] >= 0 else "-"} {abs(line[1]):.2f} f')
+            label=f'this work, straight line: {line[0]:.2f} {sign} {abs(line[1]):.2f} f')
     ax.errorbar([0.03], [12.4], yerr=[0.4], fmt='s', ms=5, color=INK, capsize=3, lw=1,
                 label='Fiedler 2019, static, normal to (001)')
     ax.plot([0.2, 1.0], [12.4, 12.4], ':', color=INK, lw=1.5, label='Gopalan 2020, THz (no dispersion)')

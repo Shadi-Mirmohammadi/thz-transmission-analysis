@@ -84,13 +84,12 @@ def fit(f, T, psi, d, tand, tau, eps=None, amp_only=False):
         bounds = ([0, EPS_LIMITS[0]], [1e5, EPS_LIMITS[1]])
     best = min((least_squares(residual, x, bounds=bounds) for x in starts), key=lambda r: r.cost)
 
-    # Errors: repeat the fit with one 50 GHz piece of the band left out at a time (jackknife). The
-    # points are smoothed and therefore not independent, so counting them would give far too small errors.
-    piece = ((f - f[0]) / 0.05).astype(int)
-    trials = np.array([least_squares(residual, best.x, bounds=bounds, args=(piece != i,)).x
-                       for i in np.unique(piece)])
-    k = len(trials)
-    err = np.sqrt((k - 1) / k * np.sum((trials - trials.mean(axis=0))**2, axis=0))
+    # Errors: repeat the fit ten times, each time without one tenth of the band (jackknife). The points
+    # are smoothed and therefore not independent, so counting them would give far too small errors.
+    part = np.arange(f.size) * 10 // f.size
+    trials = np.array([least_squares(residual, best.x, bounds=bounds, args=(part != i,)).x
+                       for i in range(10)])
+    err = np.sqrt(0.9 * np.sum((trials - trials.mean(axis=0))**2, axis=0))
 
     T_model, phase = model(best.x)
     if eps is None:
@@ -107,15 +106,16 @@ def fit_scans(air_path, sample_path, thickness_um, band='0.22-0.95', exclude='44
     floor = noise_floor(f, env)
     low, high = (float(v) for v in band.split('-'))
     keep = (f > low) & (f < high) & outside(f, exclude) & (env > snr * max(floor, 1e-12))
-    psi = np.unwrap(np.angle(shift[keep]))
+    use = np.flatnonzero(keep)[::10]            # neighbouring points share the same moving average
+    psi = np.unwrap(np.angle(shift[use]))
 
     tau = mu * 1e-4 * MSTAR / Q
-    p, err, model_T, model_ph = fit(f[keep], T[keep], psi, thickness_um, tand, tau, eps, amp_only)
+    p, err, model_T, model_ph = fit(f[use], T[use], psi, thickness_um, tand, tau, eps, amp_only)
     fg = np.linspace(0.2, 1.0, 401)
     n, kappa, alpha = optical_constants(fg, eps_complex(fg, *p, tand, tau))
-    return dict(f=f, T=T, keep=keep, fk=f[keep], psi=psi, model_T=model_T, model_ph=model_ph, p=p, err=err,
-                n_cm3=p[1] / (Q * mu * 1e-4) / 1e6, mu=mu, tand=tand, tau=tau, d_um=thickness_um,
-                fg=fg, nr=n, kappa=kappa, alpha=alpha, floor=floor)
+    return dict(f=f, T=T, keep=keep, fk=f[use], Tk=T[use], psi=psi, model_T=model_T, model_ph=model_ph,
+                p=p, err=err, n_cm3=p[1] / (Q * mu * 1e-4) / 1e6, mu=mu, tand=tand, tau=tau,
+                d_um=thickness_um, fg=fg, nr=n, kappa=kappa, alpha=alpha, floor=floor)
 
 
 def main():
@@ -133,14 +133,16 @@ def main():
     ap.add_argument('--amp-only', action='store_true', help='fit the envelope only')
     a = ap.parse_args()
 
-    r = fit_scans(a.air, a.sample, a.thickness_um, a.band, a.exclude, a.mu, a.tand, a.snr, a.eps, a.amp_only)
-    rms_T = np.sqrt(np.mean((r['T'][r['keep']] - r['model_T'])**2))
+    r = fit_scans(a.air, a.sample, a.thickness_um, a.band, a.exclude,
+                  a.mu, a.tand, a.snr, a.eps, a.amp_only)
+    rms_T = np.sqrt(np.mean((r['Tk'] - r['model_T'])**2))
     rms_phase = np.sqrt(np.mean((r['psi'] - r['model_ph'])**2))
-    print(f"eps_L {r['p'][0]:.2f} +- {r['err'][0]:.2f}   sigma0 {r['p'][1]:.3g} +- {r['err'][1]:.2g} S/m   "
+    eps_error = f"+- {r['err'][0]:.2f}" if a.eps is None else '(fixed)'
+    print(f"eps_L {r['p'][0]:.2f} {eps_error}   sigma0 {r['p'][1]:.3g} +- {r['err'][1]:.2g} S/m   "
           f"n {r['n_cm3']:.2e} cm^-3 (mu {a.mu:g})   band {r['fk'][0]:.3f}-{r['fk'][-1]:.3f} THz   "
           f"rms T {rms_T:.4f}  rms phase {rms_phase:.2f} rad   floor {r['floor']:.3f} nA")
     if a.eps is None and min(abs(r['p'][0] - limit) for limit in EPS_LIMITS) < 0.01:
-        print('   eps_L stopped at its limit, so the phase does not fit this model: use --eps with --amp-only')
+        print('   eps_L stopped at its limit: the phase does not fit, use --eps with --amp-only')
     for x in (0.3, 0.5, 0.7, 0.9):
         i = np.argmin(np.abs(r['fg'] - x))
         print(f"   {x:.1f} THz: n {r['nr'][i]:.3f}  kappa {r['kappa'][i]:.4f}  alpha {r['alpha'][i]:.1f} 1/cm")

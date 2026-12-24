@@ -97,10 +97,11 @@ def main():
     f, air, sample = load_pair(a.air, a.bare)
     T = envelope(sample) / envelope(air)
     keep = (f > f[0] + 0.01) & (f < f[-1] - 0.01) & outside(f, a.exclude)
+    use = np.flatnonzero(keep)[::10]            # neighbouring points share the same moving average
 
     rows = []
     for name in NPAR:
-        p, rms = fit(name, f[keep], T[keep], a.thickness_um)
+        p, rms = fit(name, f[use], T[use], a.thickness_um)
         k = NPAR[name]
         e = [eps_model(name, p, np.array(x)) for x in (0.3, 0.5, 0.65)]
         rows.append((name, p, rms))
