@@ -96,6 +96,19 @@ def test_a_path_drift_between_the_scans(tmp_path):
     assert fit_conductive(tmp_path, 20, eps=9.0, amp_only=True)['p'][1] == pytest.approx(20, rel=0.02)
 
 
+def test_a_frequency_offset_between_the_scans(tmp_path):
+    """A sample scan that is off by 0.02 GHz turns the phase by the same angle everywhere, and the
+    constant offset in the phase fit takes it up."""
+    rng = np.random.default_rng(0)
+    shifted = F + 0.00002
+    t = synthetic.relative_to_air(shifted, [(synthetic.conductive_index(shifted, 9.0, 0.010, 20), 500.0)])
+    synthetic.write_scan(tmp_path / 'air.txt', F, synthetic.photocurrent(F, np.ones_like(F), rng))
+    synthetic.write_scan(tmp_path / 'conductive_20.txt', F, synthetic.photocurrent(shifted, t, rng))
+    r = fit_conductive(tmp_path, 20)
+    assert r['p'][0] == pytest.approx(9.0, abs=0.03)
+    assert r['p'][1] == pytest.approx(20, rel=0.02)
+
+
 def test_a_slab_too_absorbing_for_the_whole_band(tmp_path):
     """At 150 S/m the upper part of the band is noise and sigma0 comes out too low. The script says so,
     and the lower part of the band gives the right value."""
