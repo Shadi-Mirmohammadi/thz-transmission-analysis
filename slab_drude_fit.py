@@ -48,8 +48,11 @@ def measured(air_path, sample_path):
     z_air, z_sample = analytic(air), analytic(sample)
     env_air, env_sample = smooth(np.abs(z_air)), smooth(np.abs(z_sample))
     ratio = z_sample * np.conj(z_air)
-    window = smooth(np.ones(f.size), 501)       # below 1 at the ends, where the window leaves the scan
-    return f, env_sample / env_air, smooth(ratio / np.abs(ratio), 501) / window, env_sample
+    points = 2 * round(0.01 / np.median(np.diff(f))) + 1        # 20 GHz, for any step size
+    if f.size <= points:
+        raise ValueError('the scans must have more than 20 GHz in common')
+    window = smooth(np.ones(f.size), points)    # below 1 at the ends, where the window leaves the scan
+    return f, env_sample / env_air, smooth(ratio / np.abs(ratio), points) / window, env_sample
 
 
 def noise_floor(f, env):
@@ -107,8 +110,11 @@ def fit_scans(air_path, sample_path, thickness_um, band='0.22-0.95', exclude='44
     f, T, shift, env = measured(air_path, sample_path)
     floor = noise_floor(f, env)
     low, high = (float(v) for v in band.split('-'))
-    keep = (f > low) & (f < high) & outside(f, exclude) & (env > snr * max(floor, 1e-12))
-    use = np.flatnonzero(keep)[::10]            # neighbouring points share the same moving average
+    inside = (f > f[0] + 0.01) & (f < f[-1] - 0.01)     # the moving averages run off the scan there
+    keep = inside & (f > low) & (f < high) & outside(f, exclude) & (env > snr * max(floor, 1e-12))
+    use = np.flatnonzero(keep)[::10]            # neighboring points share the same moving average
+    if use.size < 20:
+        raise ValueError(f'too few points: scan {f[0]:.3f} to {f[-1]:.3f} THz, --band {band} (THz)')
     psi = np.unwrap(np.angle(shift[use]))
 
     tau = mu * 1e-4 * MSTAR / Q
@@ -149,7 +155,7 @@ def main():
         print('   eps_L stopped at its limit: the phase does not fit, use --eps with --amp-only')
     weak = np.mean(r['steady'] < 0.9)
     if weak > 0.05:
-        print(f'   the fringe phase is unsteady in {100 * weak:.0f} % of the band: the signal is close to the '
+        print(f'   the fringe phase is unsteady in {100 * weak:.0f}% of the band: the signal is close to the '
               'noise,\n   |t| too high and sigma0 too low. Narrow --band or read sigma0 as a lower limit')
     for x in (0.3, 0.5, 0.7, 0.9):
         i = np.argmin(np.abs(r['fg'] - x))

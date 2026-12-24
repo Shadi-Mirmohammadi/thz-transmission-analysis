@@ -69,13 +69,13 @@ def test_errors_agree_with_the_scatter_between_repeated_scans(tmp_path):
 
 
 def test_a_thickness_error_goes_into_the_permittivity(scans):
-    """1 % too thick. The fringe spacing fixes n*d, the phase fixes (n - 1)*d, and the fit lies between."""
+    """1% too thick. The fringe spacing fixes n*d, the phase fixes (n - 1)*d, and the fit lies between."""
     r = fit_conductive(scans, 20, thickness=505.0)
     assert (3 / 1.01)**2 < r['p'][0] < (1 + 2 / 1.01)**2
 
 
 def test_a_level_change_goes_into_index_and_thickness(tmp_path):
-    """Sample scan 2 % too low, as from a drift of the THz power: n and d move apart, n*d stays."""
+    """Sample scan 2% too low, as from a drift of the THz power: n and d move apart, n*d stays."""
     rng = np.random.default_rng(0)
     t = synthetic.relative_to_air(F, [(synthetic.INDEX, 500.0)])
     synthetic.write_scan(tmp_path / 'air.txt', F, synthetic.photocurrent(F, np.ones_like(F), rng))
@@ -151,3 +151,39 @@ def test_slab_drude_fit_command_and_figure(scans):
     header, *rows = (scans / 'figure_kappa_alpha.csv').read_text().splitlines()
     assert len(header.split(',')) == len(rows[0].split(',')) == 7
     assert (scans / 'figure.png').exists()
+
+
+def test_a_coarse_step_gives_no_noise_warning(tmp_path):
+    """0.1 GHz steps, no noise: the window of the phase average must not grow with the step."""
+    f = np.arange(0.2, 1.0, 0.0001)
+    t = synthetic.relative_to_air(f, [(synthetic.conductive_index(f, 10.7, 0.009, 20), 650.0)])
+    for name, sample in (('air', np.ones_like(f)), ('sample', t)):
+        current = 20 * np.abs(sample) * np.cos(4 * np.pi * f * 1000 + np.angle(sample))     # 0.5 GHz fringes
+        synthetic.write_scan(tmp_path / f'{name}.txt', f, current)
+    r = slab_drude_fit.fit_scans(tmp_path / 'air.txt', tmp_path / 'sample.txt', 650.0, exclude='')
+    assert r['steady'].min() > 0.95
+
+
+def test_amp_only_does_not_use_the_phase():
+    f = np.linspace(0.25, 0.95, 700)
+    t = synthetic.relative_to_air(f, [(synthetic.conductive_index(f, 9.0, 0.010, 20), 500.0)])
+    tau = 100e-4 * slab_drude_fit.MSTAR / slab_drude_fit.Q
+    p, *_ = slab_drude_fit.fit(f, np.abs(t), 100 * f, 500.0, 0.010, tau, eps=9.0, amp_only=True)
+    assert p[1] == pytest.approx(20, rel=1e-3)
+
+
+def test_values_in_the_table(scans):
+    run(scans, 'slab_drude_fit.py', 'air.txt', 'conductive_20.txt', '500', 'table', '--tand', '0.010')
+    run(scans, 'plot_slab_fits.py', 'table', 'x=table_fit.npz')
+    f, n, kappa, alpha = np.loadtxt(scans / 'table_kappa_alpha.csv', delimiter=',', skiprows=1).T
+    N = synthetic.conductive_index(f / 1000, 9.0, 0.010, 20)
+    assert (f[0], f[-1]) == (200, 1000)
+    assert n == pytest.approx(N.real, rel=0.01) and kappa == pytest.approx(N.imag, rel=0.01)
+    assert alpha == pytest.approx(4 * np.pi * f * 1e9 * N.imag / 299792458 / 100, rel=0.01)
+
+
+def test_band_and_exclude(scans):
+    r = slab_drude_fit.fit_scans(scans / 'air.txt', scans / 'conductive_20.txt', 500.0, band='0.35-0.80',
+                                 exclude='440-456')
+    assert r['fk'][0] == pytest.approx(0.35, abs=0.001) and r['fk'][-1] == pytest.approx(0.80, abs=0.001)
+    assert not np.any((r['fk'] >= 0.440) & (r['fk'] <= 0.456))
