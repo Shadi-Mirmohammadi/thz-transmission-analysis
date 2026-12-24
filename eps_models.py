@@ -7,14 +7,17 @@ Models for eps'(f), each with tan_delta = t0 + t1*f (f in THz), thickness fixed:
   quadratic  eps0 + K*f^2           (low-frequency limit of the Lorentz model)
   lorentz    eps0 + [eps_c(f) - eps_c(0)] from Schubert's phonon parameters (only eps0 is fitted)
 
-usage: python eps_models.py air.txt bare.txt thickness_um out_prefix [--tonouchi points.csv]
+usage: python eps_models.py air.txt bare.txt thickness_um out_prefix
        [--exclude 448-495,545-572]   (GHz ranges left out of the fit)
+Writes out_prefix_fits.npz, which plot_eps_models.py reads.
 """
-import sys, argparse, numpy as np
-from scipy.signal import hilbert
+import argparse
+
+import numpy as np
 from scipy.optimize import least_squares
 
-C_MM = 2.99792458e11          # speed of light, mm/s
+from thz_common import envelope, load, outside, slab_t
+
 THZ_TO_CM = 33.35641          # 1 THz in cm^-1
 
 # Schubert et al. 2016, Table II (TO modes) and Table IV (eps_inf).
@@ -41,26 +44,6 @@ def lorentz_eps(f_thz, axis):
     return eps
 
 
-def load(path):
-    a = np.loadtxt(path, skiprows=1)
-    a = a[np.argsort(a[:, 0])]
-    return a[:, 0] / 1000.0, a[:, 1]      # THz, nA
-
-
-def envelope(y, win=41):
-    a = np.abs(hilbert(y - np.convolve(y, np.ones(win) / win, 'same')))
-    return np.convolve(a, np.ones(win) / win, 'same')
-
-
-def slab_t(f, eps1, tand, d_mm):
-    """|t| of a slab in air at normal incidence, all echoes included."""
-    N = np.sqrt(eps1 * (1 + 1j * tand))
-    k0 = 2 * np.pi * f * 1e12 / C_MM
-    r = (N - 1) / (N + 1)
-    ph = np.exp(1j * N * k0 * d_mm)
-    return np.abs((1 - r**2) * ph / (1 - r**2 * ph**2))
-
-
 def eps_model(name, p, f):
     if name == 'const':
         return p[0] + 0 * f
@@ -77,12 +60,18 @@ def eps_model(name, p, f):
 NPAR = dict(const=1, linear=2, quadratic=2, lorentz=1)
 
 
-def fit(name, f, T, d_mm):
+def transmission(name, p, f, d):
+    """|t| of the slab for one of the models; the last two parameters are t0 and t1 of tan_delta."""
+    k = NPAR[name]
+    tand = np.clip(p[k] + p[k + 1] * f, 0, None)
+    return np.abs(slab_t(f, np.sqrt(eps_model(name, p, f) * (1 + 1j * tand)), d))
+
+
+def fit(name, f, T, d):
     k = NPAR[name]
 
     def resid(p):
-        tand = np.clip(p[k] + p[k + 1] * f, 0, None)
-        return slab_t(f, eps_model(name, p, f), tand, d_mm) - T
+        return transmission(name, p, f, d) - T
 
     p0 = [12.0] + [0.1] * (k - 1) + [0.002, 0.0]
     lo = [8.0] + [-5.0] * (k - 1) + [0.0, -0.05]
@@ -97,25 +86,23 @@ def fit(name, f, T, d_mm):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('air'); ap.add_argument('bare'); ap.add_argument('thickness_um', type=float)
-    ap.add_argument('out'); ap.add_argument('--tonouchi'); ap.add_argument('--exclude', default='448-495,545-572')
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('air')
+    ap.add_argument('bare')
+    ap.add_argument('thickness_um', type=float)
+    ap.add_argument('out')
+    ap.add_argument('--exclude', default='448-495,545-572')
     a = ap.parse_args()
-    d_mm = a.thickness_um / 1000
 
-    fr, yr = load(a.air); fs, ys = load(a.bare)
-    f = np.linspace(max(fr[0], fs[0]), min(fr[-1], fs[-1]), 8000)
-    T = envelope(np.interp(f, fs, ys)) / envelope(np.interp(f, fr, yr))
-    keep = (f > f[0] + 0.01) & (f < f[-1] - 0.01)
-    for rng in a.exclude.split(','):
-        if rng:
-            lo, hi = (float(v) / 1000 for v in rng.split('-'))
-            keep &= ~((f >= lo) & (f <= hi))
-    fit_f, fit_T = f[keep], T[keep]
+    fa, air = load(a.air)
+    fs, sample = load(a.bare)
+    f = np.linspace(max(fa[0], fs[0]), min(fa[-1], fs[-1]), 8000)
+    T = envelope(np.interp(f, fs, sample)) / envelope(np.interp(f, fa, air))
+    keep = (f > f[0] + 0.01) & (f < f[-1] - 0.01) & outside(f, a.exclude)
 
     rows = []
-    for name in ('const', 'linear', 'quadratic', 'lorentz'):
-        p, rms = fit(name, fit_f, fit_T, d_mm)
+    for name in NPAR:
+        p, rms = fit(name, f[keep], T[keep], a.thickness_um)
         k = NPAR[name]
         e = [eps_model(name, p, np.array(x)) for x in (0.3, 0.5, 0.65)]
         rows.append((name, p, rms))
@@ -125,11 +112,12 @@ def main():
     print('\nSchubert phonon model, real eps and tan_delta:')
     for ax in ('c', 'a', 'b'):
         vals = [lorentz_eps(x, ax) for x in (0.0, 0.3, 0.65, 1.0, 3.0)]
+        mid = lorentz_eps(0.5, ax)
         print(f'  {ax}: ' + '  '.join(f'{v.real:.3f}' for v in vals) + '   (0/0.3/0.65/1/3 THz)'
-              f'   tand at 0.5 THz {lorentz_eps(0.5, ax).imag / lorentz_eps(0.5, ax).real:.1e}')
+              f'   tand at 0.5 THz {mid.imag / mid.real:.1e}')
 
-    np.savez(a.out + '_fits.npz', f=f, T=T, keep=keep, d_mm=d_mm,
-             **{n: p for n, p, _ in rows}, rms=np.array([r for _, _, r in rows]))
+    np.savez(a.out + '_fits.npz', f=f, T=T, keep=keep, d_um=a.thickness_um,
+             rms=np.array([rms for _, _, rms in rows]), **{name: p for name, p, _ in rows})
 
 
 if __name__ == '__main__':
