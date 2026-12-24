@@ -16,7 +16,7 @@ import argparse
 import numpy as np
 from scipy.optimize import least_squares
 
-from thz_common import envelope, load, outside, slab_t
+from thz_common import envelope, load_pair, outside, slab_t
 
 THZ_TO_CM = 33.35641          # 1 THz in cm^-1
 
@@ -77,7 +77,7 @@ def fit(name, f, T, d):
     lo = [8.0] + [-5.0] * (k - 1) + [0.0, -0.05]
     hi = [16.0] + [5.0] * (k - 1) + [0.05, 0.05]
     best = None
-    for e0 in np.arange(10.5, 13.6, 0.1):      # the fringe order makes the problem multi-modal
+    for e0 in np.arange(8.25, 16, 0.25):       # many starts: a wrong fringe order is a local minimum
         p0[0] = e0
         r = least_squares(resid, p0, bounds=(lo, hi))
         if best is None or r.cost < best.cost:
@@ -94,10 +94,8 @@ def main():
     ap.add_argument('--exclude', default='448-495,545-572')
     a = ap.parse_args()
 
-    fa, air = load(a.air)
-    fs, sample = load(a.bare)
-    f = np.linspace(max(fa[0], fs[0]), min(fa[-1], fs[-1]), 8000)
-    T = envelope(np.interp(f, fs, sample)) / envelope(np.interp(f, fa, air))
+    f, air, sample = load_pair(a.air, a.bare)
+    T = envelope(sample) / envelope(air)
     keep = (f > f[0] + 0.01) & (f < f[-1] - 0.01) & outside(f, a.exclude)
 
     rows = []
@@ -106,7 +104,7 @@ def main():
         k = NPAR[name]
         e = [eps_model(name, p, np.array(x)) for x in (0.3, 0.5, 0.65)]
         rows.append((name, p, rms))
-        print(f'{name:10s} params {np.round(p[:k], 4)}  tand = {p[k]:.5f} + {p[k+1]:.5f}*f  rms {rms:.4f}  '
+        print(f'{name:10s} params {np.round(p[:k], 4)}  tand = {p[k]:.5f} {p[k+1]:+.5f}*f  rms {rms:.4f}  '
               f'eps(0.3/0.5/0.65 THz) = {e[0]:.2f}/{e[1]:.2f}/{e[2]:.2f}')
 
     print('\nSchubert phonon model, real eps and tan_delta:')

@@ -13,25 +13,26 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 from scipy.optimize import least_squares
 from scipy.signal import find_peaks
 
-from thz_common import C, PLOT_STYLE, envelope, load, slab_t
+from thz_common import C, PLOT_STYLE, envelope, load_pair, slab_t
 
 
 def transmission(air_path, sample_path):
     """Frequency (THz) and |t|. The outer 10 GHz are cut: the moving averages run off the scan there."""
-    fa, air = load(air_path)
-    fs, sample = load(sample_path)
-    f = np.linspace(max(fa[0], fs[0]), min(fa[-1], fs[-1]), 8000)
-    T = envelope(np.interp(f, fs, sample)) / envelope(np.interp(f, fa, air))
+    f, air, sample = load_pair(air_path, sample_path)
+    T = envelope(sample) / envelope(air)
     inside = (f > f[0] + 0.01) & (f < f[-1] - 0.01)
     return f[inside], T[inside]
 
 
 def fringe_spacing(f, T):
     """Median distance (THz) between neighbouring fringe maxima, c/(2*n*d)."""
-    peaks, _ = find_peaks(T, distance=int(0.02 / (f[1] - f[0])), prominence=0.03)
+    step = f[1] - f[0]
+    smoothed = uniform_filter1d(T, round(0.008 / step))         # 8 GHz, so that noise is not counted
+    peaks, _ = find_peaks(smoothed, distance=int(0.02 / step), prominence=0.03)
     if len(peaks) < 2:
         raise ValueError('fewer than two fringe maxima; for an absorbing slab use slab_drude_fit.py')
     return np.median(np.diff(f[peaks]))
@@ -51,9 +52,10 @@ def model(p, f):
 
 
 def fit(f, T, n_guess, d_guess_um):
-    start = [n_guess, 0, 0, 0.01, 0, d_guess_um / 1000]
-    lower = [2, -2, -5, 0, -0.5, 0.3]
-    upper = [5, 2, 5, 0.2, 0.5, 1.5]
+    d = d_guess_um / 1000
+    start = [n_guess, 0, 0, 0.01, 0, d]
+    lower = [1, -2, -5, 0, -0.5, 0.5 * d]
+    upper = [6, 2, 5, 0.2, 0.5, 2 * d]
     return least_squares(lambda p: model(p, f) - T, start, bounds=(lower, upper))
 
 

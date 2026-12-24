@@ -18,8 +18,18 @@ def load(path):
     return scan[:, 0] / 1000, scan[:, 1]
 
 
+def load_pair(air_path, sample_path):
+    """Frequency (THz), air and sample photocurrent, all on the frequencies of the air scan."""
+    f, air = load(air_path)
+    f_sample, sample = load(sample_path)
+    both = (f >= f_sample[0]) & (f <= f_sample[-1])
+    if not both.any():
+        raise ValueError('the air and sample scans have no frequencies in common')
+    return f[both], air[both], np.interp(f[both], f_sample, sample)
+
+
 def smooth(y, points=41):
-    """Moving average."""
+    """Moving average. 41 points are 1.6 GHz, about three photocurrent fringes, at a 0.04 GHz step."""
     return np.convolve(y, np.ones(points) / points, 'same')
 
 

@@ -19,7 +19,7 @@ import argparse
 import numpy as np
 from scipy.optimize import least_squares
 
-from thz_common import C, analytic, load, outside, slab_t, smooth
+from thz_common import C, analytic, load_pair, outside, slab_t, smooth
 
 EPS0 = 8.8541878e-12           # F/m
 Q = 1.602177e-19               # C
@@ -41,9 +41,8 @@ def optical_constants(f, eps):
 
 def measured(air_path, sample_path):
     """Frequency, |t|, fringe phase shift (as a complex number of length 1) and sample envelope."""
-    f = np.arange(0.2, 0.99996, 0.00004)
-    z_air = analytic(np.interp(f, *load(air_path)))
-    z_sample = analytic(np.interp(f, *load(sample_path)))
+    f, air, sample = load_pair(air_path, sample_path)
+    z_air, z_sample = analytic(air), analytic(sample)
     env_air, env_sample = smooth(np.abs(z_air)), smooth(np.abs(z_sample))
     ratio = z_sample * np.conj(z_air)
     return f, env_sample / env_air, smooth(ratio / np.abs(ratio), 501), env_sample
@@ -51,6 +50,8 @@ def measured(air_path, sample_path):
 
 def noise_floor(f, env):
     """Envelope above 0.96 THz if the sample is opaque there, otherwise 0."""
+    if f[-1] < 0.97:
+        return 0.0
     top = np.median(env[f > 0.96])
     return top if top < 0.02 * env.max() else 0.0
 
