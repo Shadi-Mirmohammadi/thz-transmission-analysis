@@ -20,7 +20,7 @@ import argparse
 import numpy as np
 from scipy.optimize import least_squares
 
-from thz_common import C, analytic, load_pair, outside, slab_t, smooth
+from thz_common import absorption, analytic, load_pair, outside, slab_t, smooth
 
 EPS0 = 8.8541878e-12           # F/m
 Q = 1.602177e-19               # C
@@ -38,7 +38,7 @@ def eps_complex(f, eps_l, sigma0, tand, tau):
 def optical_constants(f, eps):
     """n, kappa and the power absorption coefficient alpha (1/cm)."""
     N = np.sqrt(eps)
-    return N.real, N.imag, 4 * np.pi * f * N.imag / C * 1e4
+    return N.real, N.imag, absorption(f, N.imag)
 
 
 def measured(air_path, sample_path):
@@ -140,7 +140,8 @@ def main():
     eps_error = f"+- {r['err'][0]:.2f}" if a.eps is None else '(fixed)'
     print(f"eps_L {r['p'][0]:.2f} {eps_error}   sigma0 {r['p'][1]:.3g} +- {r['err'][1]:.2g} S/m   "
           f"n {r['n_cm3']:.2e} cm^-3 (mu {a.mu:g})   band {r['fk'][0]:.3f}-{r['fk'][-1]:.3f} THz   "
-          f"rms T {rms_T:.4f}  rms phase {rms_phase:.2f} rad   floor {r['floor']:.3f} nA")
+          f"rms T {rms_T:.4f} (flat line {r['Tk'].std():.4f})  rms phase {rms_phase:.2f} rad   "
+          f"floor {r['floor']:.3f} nA")
     if a.eps is None and min(abs(r['p'][0] - limit) for limit in EPS_LIMITS) < 0.01:
         print('   eps_L stopped at its limit: the phase does not fit, use --eps with --amp-only')
     for x in (0.3, 0.5, 0.7, 0.9):

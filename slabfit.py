@@ -17,7 +17,7 @@ from scipy.ndimage import uniform_filter1d
 from scipy.optimize import least_squares
 from scipy.signal import find_peaks
 
-from thz_common import C, PLOT_STYLE, envelope, load_pair, slab_t
+from thz_common import C, PLOT_STYLE, absorption, envelope, load_pair, slab_t
 
 
 def transmission(air_path, sample_path):
@@ -94,12 +94,13 @@ def main():
     p = result.x
     rms = np.sqrt(np.mean(result.fun**2))
     print(f'fit: n(f) = {p[0]:.4f} {p[1]:+.4f}*(f-0.6) {p[2]:+.4f}*(f-0.6)^2 ; '
-          f'kappa = {p[3]:.4f} {p[4]:+.4f}*(f-0.6) ; d = {p[5] * 1000:.1f} um ; rms resid {rms:.4f}')
+          f'kappa = {p[3]:.4f} {p[4]:+.4f}*(f-0.6) ; d = {p[5] * 1000:.1f} um ; '
+          f'rms resid {rms:.4f} (flat line {T.std():.4f})')
 
     n, kappa = index(p, f)
     eps = n**2 - kappa**2
     tand = 2 * n * kappa / eps
-    alpha = 4 * np.pi * f * kappa / C * 1e4     # power absorption coefficient, 1/cm
+    alpha = absorption(f, kappa)
     for x in (0.3, 0.4, 0.5, 0.6, 0.8, 1.0):
         if f[0] <= x <= f[-1]:
             i = np.argmin(np.abs(f - x))

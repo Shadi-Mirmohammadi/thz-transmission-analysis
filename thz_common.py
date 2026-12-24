@@ -54,6 +54,11 @@ def slab_t(f, N, d):
     return (1 - r**2) * p / (1 - r**2 * p**2) * np.exp(-1j * k0d)
 
 
+def absorption(f, kappa):
+    """Power absorption coefficient in 1/cm (f in THz)."""
+    return 4 * np.pi * f * kappa / C * 1e4
+
+
 def outside(f, ranges):
     """True where f (THz) lies outside every range of a text such as '440-456,545-570' (GHz)."""
     keep = np.ones(f.size, dtype=bool)

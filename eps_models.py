@@ -108,6 +108,8 @@ def main():
         print(f'{name:10s} params {np.round(p[:k], 4)}  tand = {p[k]:.5f} {p[k+1]:+.5f}*f  rms {rms:.4f}  '
               f'eps(0.3/0.5/0.65 THz) = {e[0]:.2f}/{e[1]:.2f}/{e[2]:.2f}')
 
+    print(f'rms of a flat line {T[use].std():.4f}')
+
     print('\nSchubert phonon model, real eps and tan_delta:')
     for ax in ('c', 'a', 'b'):
         vals = [lorentz_eps(x, ax) for x in (0.0, 0.3, 0.65, 1.0, 3.0)]

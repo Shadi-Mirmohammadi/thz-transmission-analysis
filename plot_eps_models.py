@@ -59,7 +59,8 @@ def plot_transmission(ax, z):
     ax.set_ylim(0.15, 1.08)
     ax.set_xlabel('Frequency (GHz)')
     ax.set_ylabel('Transmission |t| (field)')
-    ax.set_title('(b) Bare slab: measured and two of the fits', loc='left', fontsize=11)
+    flat = z['T'][z['keep']].std()
+    ax.set_title(f'(b) Bare slab (a flat line has rms {flat:.2f})', loc='left', fontsize=11)
     ax.legend(loc='lower left', fontsize=8.5, ncol=2, frameon=True, framealpha=1, edgecolor='none')
 
 
