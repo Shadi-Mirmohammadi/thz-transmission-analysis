@@ -42,7 +42,8 @@ def optical_constants(f, eps):
 
 
 def measured(air_path, sample_path):
-    """Frequency, |t|, fringe phase shift (as a complex number of length 1) and sample envelope."""
+    """Frequency, |t|, fringe phase shift and sample envelope. The phase shift is the average of complex
+    numbers of length 1: its angle is the phase, its length is 1 for a steady phase and near 0 for noise."""
     f, air, sample = load_pair(air_path, sample_path)
     z_air, z_sample = analytic(air), analytic(sample)
     env_air, env_sample = smooth(np.abs(z_air)), smooth(np.abs(z_sample))
@@ -115,7 +116,8 @@ def fit_scans(air_path, sample_path, thickness_um, band='0.22-0.95', exclude='44
     n, kappa, alpha = optical_constants(fg, eps_complex(fg, *p, tand, tau))
     return dict(f=f, T=T, keep=keep, fk=f[use], Tk=T[use], psi=psi, model_T=model_T, model_ph=model_ph,
                 p=p, err=err, n_cm3=p[1] / (Q * mu * 1e-4) / 1e6, mu=mu, tand=tand, tau=tau,
-                d_um=thickness_um, fg=fg, nr=n, kappa=kappa, alpha=alpha, floor=floor)
+                d_um=thickness_um, fg=fg, nr=n, kappa=kappa, alpha=alpha, floor=floor,
+                steady=np.abs(shift[use]))
 
 
 def main():
@@ -144,6 +146,10 @@ def main():
           f"floor {r['floor']:.3f} nA")
     if a.eps is None and min(abs(r['p'][0] - limit) for limit in EPS_LIMITS) < 0.01:
         print('   eps_L stopped at its limit: the phase does not fit, use --eps with --amp-only')
+    weak = np.mean(r['steady'] < 0.9)
+    if weak > 0.05:
+        print(f'   the fringe phase is unsteady in {100 * weak:.0f} % of the band, so the signal is close to '
+              'the noise:\n   |t| is too high and sigma0 too low, narrow --band or read sigma0 as a lower limit')
     for x in (0.3, 0.5, 0.7, 0.9):
         i = np.argmin(np.abs(r['fg'] - x))
         print(f"   {x:.1f} THz: n {r['nr'][i]:.3f}  kappa {r['kappa'][i]:.4f}  alpha {r['alpha'][i]:.1f} 1/cm")

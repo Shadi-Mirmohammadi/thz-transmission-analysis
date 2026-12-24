@@ -69,9 +69,20 @@ def test_errors_agree_with_the_scatter_between_repeated_scans(tmp_path):
 
 
 def test_a_thickness_error_goes_into_the_permittivity(scans):
-    """1 % too thick: the fringes fix n*d, so eps_L comes out about 2 % too low."""
+    """1 % too thick. The fringe spacing fixes n*d, the phase fixes (n - 1)*d, and the fit lies between."""
     r = fit_conductive(scans, 20, thickness=505.0)
-    assert r['p'][0] == pytest.approx(9.0 * 0.98, abs=0.07)
+    assert (3 / 1.01)**2 < r['p'][0] < (1 + 2 / 1.01)**2
+
+
+def test_a_level_change_goes_into_index_and_thickness(tmp_path):
+    """Sample scan 2 % too low, as from a drift of the THz power: n and d move apart, n*d stays."""
+    rng = np.random.default_rng(0)
+    t = synthetic.relative_to_air(F, [(synthetic.INDEX, 500.0)])
+    synthetic.write_scan(tmp_path / 'air.txt', F, synthetic.photocurrent(F, np.ones_like(F), rng))
+    synthetic.write_scan(tmp_path / 'slab.txt', F, 0.98 * synthetic.photocurrent(F, t, rng))
+    slab = check_synthetic.fit_low_loss_slab(tmp_path)
+    assert slab['n'] > 3.03 and slab['d'] < 495
+    assert slab['n'] * slab['d'] == pytest.approx(1500.0, rel=0.002)
 
 
 def test_a_path_drift_between_the_scans(tmp_path):
@@ -83,6 +94,20 @@ def test_a_path_drift_between_the_scans(tmp_path):
     synthetic.write_scan(tmp_path / 'conductive_20.txt', F, synthetic.photocurrent(F, t * drift, rng))
     assert fit_conductive(tmp_path, 20)['p'][0] > 9.3
     assert fit_conductive(tmp_path, 20, eps=9.0, amp_only=True)['p'][1] == pytest.approx(20, rel=0.02)
+
+
+def test_a_slab_too_absorbing_for_the_whole_band(tmp_path):
+    """At 150 S/m the upper part of the band is noise and sigma0 comes out too low. The script says so,
+    and the lower part of the band gives the right value."""
+    rng = np.random.default_rng(0)
+    t = synthetic.relative_to_air(F, [(synthetic.conductive_index(F, 9.0, 0.010, 150), 500.0)])
+    synthetic.write_scan(tmp_path / 'air.txt', F, synthetic.photocurrent(F, np.ones_like(F), rng))
+    synthetic.write_scan(tmp_path / 'dark.txt', F, synthetic.photocurrent(F, t, rng))
+    command = ('slab_drude_fit.py', 'air.txt', 'dark.txt', '500', 'dark', '--tand', '0.010', '--exclude', '')
+    assert 'close to the noise' in run(tmp_path, *command)
+    assert np.load(tmp_path / 'dark_fit.npz')['p'][1] < 145
+    assert 'close to the noise' not in run(tmp_path, *command, '--band', '0.22-0.36')
+    assert np.load(tmp_path / 'dark_fit.npz')['p'][1] == pytest.approx(150, rel=0.02)
 
 
 def test_slabfit_command(scans):
