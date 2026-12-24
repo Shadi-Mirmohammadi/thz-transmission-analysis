@@ -24,8 +24,8 @@ THICKNESS = 500.0                   # um, all slabs
 INDEX = 3.0 + 0.010j                # low-loss slab
 EPS_L, TAND = 9.0, 0.010            # lattice of the conductive slabs
 SIGMAS = (5, 10, 20, 50, 100)       # S/m
-FILM_THICKNESS = 0.1                # um
-FILM_SIGMAS = (100000, 150000, 200000)      # S/m: the first is "before", the last is "after"
+FILM_THICKNESS = 0.02               # um
+FILM_SIGMAS = (500000, 750000, 1000000)     # S/m: the first is "before", the last is "after"
 PUMP_POWERS = (0.1, 0.13, 0.16, 0.2, 0.25, 0.32, 0.4, 0.5, 0.63, 0.8,       # W
                1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6.3, 8, 10)
 

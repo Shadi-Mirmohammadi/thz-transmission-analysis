@@ -1,7 +1,7 @@
 %% Transmission of a patterned sample before and after annealing, compared with an HFSS conductivity sweep
 % Needs the Signal Processing Toolbox. The default files are the synthetic ones that
-% "python make_synthetic_scans.py" writes: a thin conducting film on a slab, with 100,000 S/m before
-% and 200,000 S/m after annealing, and a sweep over 100,000, 150,000 and 200,000 S/m.
+% "python make_synthetic_scans.py" writes: a thin conducting film on a slab, with 500,000 S/m before
+% and 1,000,000 S/m after annealing, and a sweep over 500,000, 750,000 and 1,000,000 S/m.
 clear; close all; clc
 
 %% Files and settings
