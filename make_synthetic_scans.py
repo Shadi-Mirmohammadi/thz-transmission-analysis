@@ -9,6 +9,7 @@ air.txt              reference scan
 slab.txt             low-loss slab: n = 3, kappa = 0.010, 500 um
 conductive_*.txt     slabs with eps_L = 9 and 5 to 100 S/m, 500 um, for slab_drude_fit.py
 film_*               a thin conducting film on the low-loss slab, for compare_device_hfss.m
+photocurrent/*.csv   current against time at 21 pump powers, for photocurrent_vs_power.m
 """
 import os
 import sys
@@ -22,8 +23,10 @@ THICKNESS = 500.0                   # um, all slabs
 INDEX = 3.0 + 0.010j                # low-loss slab
 EPS_L, TAND = 9.0, 0.010            # lattice of the conductive slabs
 SIGMAS = (5, 10, 20, 50, 100)       # S/m
-FILM_THICKNESS = 0.05               # um
+FILM_THICKNESS = 0.1                # um
 FILM_SIGMAS = (100000, 150000, 200000)      # S/m: the first is "before", the last is "after"
+PUMP_POWERS = (0.1, 0.13, 0.16, 0.2, 0.25, 0.32, 0.4, 0.5, 0.63, 0.8,       # W
+               1, 1.3, 1.6, 2, 2.5, 3.2, 4, 5, 6.3, 8, 10)
 
 
 def transfer_matrix(f, layers):
@@ -100,8 +103,24 @@ def write_film(folder, f=np.arange(0.2, 1.0, 0.00004), seed=2):
                header='"sigma [S/m]","Freq [THz]","mag(t) []"', comments='')
 
 
+def write_photocurrent(folder, seed=3):
+    """Current against time, one file per pump power. The photocurrent grows with P up to 1 W and with
+    sqrt(P) above, on 1 nA of dark current. Every trace first rises; the noise is 2 %."""
+    os.makedirs(folder, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    time = np.arange(0, 60, 0.5)                            # s
+    for power in (0, *PUMP_POWERS):
+        settled = 1e-9 + 1e-7 * (power if power < 1 else np.sqrt(power))
+        current = settled * (1 - np.exp(-time / 3)) * (1 + 0.02 * rng.normal(size=time.size))
+        name = f'{1000 * power:g}mW' if power < 1 else f'{power:g}W'.replace('.', '_')
+        rows = [f'{i:.6e},Amp DC,{t:.1f}\n' for i, t in zip(current, time)]
+        with open(f"{folder}/{name if power else 'no-laser'}.csv", 'w') as file:
+            file.write('Synthetic trace\nReading,Unit,Relative Time\n' + ''.join(rows))
+
+
 if __name__ == '__main__':
     target = sys.argv[1] if len(sys.argv) > 1 else 'synthetic'
     write_scans(target)
     write_film(target)
+    write_photocurrent(f'{target}/photocurrent')
     print('synthetic scans written to', target)
