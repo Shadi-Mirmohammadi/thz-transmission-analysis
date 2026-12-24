@@ -56,6 +56,7 @@ def test_fringe_phase_measures_an_added_path(tmp_path):
     f, T, shift, _ = measured(air, sample)
     inside = (f > 0.22) & (f < 0.98)
     assert T[inside] == pytest.approx(1, abs=0.005)
+    assert np.abs(shift) == pytest.approx(1, abs=0.01)          # steady, also at the ends of the scan
     assert np.unwrap(np.angle(shift[inside])) == pytest.approx(2 * np.pi * f[inside] * 100 / C, abs=0.02)
 
 

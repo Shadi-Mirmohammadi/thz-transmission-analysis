@@ -48,7 +48,8 @@ def measured(air_path, sample_path):
     z_air, z_sample = analytic(air), analytic(sample)
     env_air, env_sample = smooth(np.abs(z_air)), smooth(np.abs(z_sample))
     ratio = z_sample * np.conj(z_air)
-    return f, env_sample / env_air, smooth(ratio / np.abs(ratio), 501), env_sample
+    window = smooth(np.ones(f.size), 501)       # below 1 at the ends, where the window leaves the scan
+    return f, env_sample / env_air, smooth(ratio / np.abs(ratio), 501) / window, env_sample
 
 
 def noise_floor(f, env):
