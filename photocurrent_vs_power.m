@@ -104,7 +104,8 @@ for r = 1:numel(first)
     loglog(P(k), 10^regimes.Intercept(r)*P(k).^regimes.Slope(r), '-', 'Color', orange, 'LineWidth', 1.8, ...
         'DisplayName', sprintf('regime %d, slope %.2f', r, regimes.Slope(r)))
 end
-xlabel('Pump power (W)'); ylabel('Photocurrent (A)'); title('Log-log fits'); legend('Location', 'northwest')
+xlabel('Pump power (W)'); ylabel('Photocurrent (A)'); title('Log-log fits')
+legend('Location', 'northwest', 'Box', 'off')
 
 subplot(1, 3, 3)
 semilogx(P, slope, 'o-', 'Color', blue); hold on
