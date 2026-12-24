@@ -3,6 +3,7 @@
 Fields go as exp(-i*w*t), so the refractive index is N = n + i*kappa and kappa > 0 means loss.
 """
 import numpy as np
+from scipy.interpolate import CubicSpline
 from scipy.signal import hilbert
 
 C = 299.792458      # speed of light in um*THz, so 2*pi*f*d/C is a phase for f in THz and d in um
@@ -13,9 +14,11 @@ PLOT_STYLE = {'font.sans-serif': ['Arial', 'DejaVu Sans'], 'font.size': 11, 'axe
 
 def load(path):
     """Read an instrument text file: frequency in THz (increasing) and photocurrent in nA."""
-    scan = np.loadtxt(path, skiprows=1)
-    scan = scan[np.argsort(scan[:, 0])]         # some scans run from high to low frequency
-    return scan[:, 0] / 1000, scan[:, 1]
+    scan = np.loadtxt(path, skiprows=1, ndmin=2)
+    if len(scan) < 2 or not np.isfinite(scan).all():
+        raise ValueError(f'{path}: no scan, or values that are not numbers')
+    f, order = np.unique(scan[:, 0], return_index=True)     # some scans run from high to low frequency
+    return f / 1000, scan[order, 1]
 
 
 def load_pair(air_path, sample_path):
@@ -25,7 +28,8 @@ def load_pair(air_path, sample_path):
     both = (f >= f_sample[0]) & (f <= f_sample[-1])
     if not both.any():
         raise ValueError('the air and sample scans have no frequencies in common')
-    return f[both], air[both], np.interp(f[both], f_sample, sample)
+    # A straight line between two points cuts the tops of the fringes: 3% at half a step of 0.04 GHz.
+    return f[both], air[both], CubicSpline(f_sample, sample)(f[both])
 
 
 def smooth(y, points=41):

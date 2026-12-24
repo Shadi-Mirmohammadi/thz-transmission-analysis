@@ -12,7 +12,7 @@ PATH = 600e3                            # um, path difference
 
 def write(path, f, current):
     rows = [f'{1000 * x:.3f}\t{y:.6f}\r\n' for x, y in zip(f, current)]
-    path.write_text('Frequency (GHz)\tTHz Photocurrent (nA)\r\n' + ''.join(rows), newline='')
+    path.write_bytes(('Frequency (GHz)\tTHz Photocurrent (nA)\r\n' + ''.join(rows)).encode())
     return path
 
 
@@ -64,3 +64,23 @@ def test_outside_removes_the_listed_ranges():
     f = np.array([0.43, 0.45, 0.50, 0.55, 0.60])
     assert outside(f, '440-456,545-570').tolist() == [True, False, True, False, True]
     assert outside(f, '').all()
+
+
+@pytest.mark.parametrize('start, step', [(200.02, 0.04), (200, 0.05), (200, 0.1)])      # GHz
+def test_scans_on_different_frequencies(tmp_path, start, step):
+    """The same fringes, read at other frequencies than in the air scan, must give |t| = 1."""
+    def fringes(f):
+        return 5 * np.cos(2 * np.pi * f * PATH / C)
+    f_sample = np.arange(start, 1000, step) / 1000
+    air = write(tmp_path / 'air.txt', F, fringes(F))
+    f, T, shift, _ = measured(air, write(tmp_path / 'sample.txt', f_sample, fringes(f_sample)))
+    inside = (f > 0.22) & (f < 0.98)
+    assert T[inside] == pytest.approx(1, abs=0.01)
+    assert np.angle(shift[inside]) == pytest.approx(0, abs=0.01)
+
+
+@pytest.mark.filterwarnings('ignore:loadtxt')
+def test_an_empty_scan_is_named(tmp_path):
+    path = write(tmp_path / 'stopped.txt', [], [])
+    with pytest.raises(ValueError, match='stopped.txt'):
+        load(path)

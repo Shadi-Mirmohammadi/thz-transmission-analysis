@@ -12,7 +12,7 @@ if ~any(common)
 end
 f = f(common);
 air = air(common);
-sample = interp1(fSample, sample, f);
+sample = interp1(fSample, sample, f, 'spline');     % linear would cut the tops of the fringes
 T = fringe_height(sample) ./ fringe_height(air);
 end
 
