@@ -62,7 +62,7 @@ def conductive_index(f, eps_l, tand, sigma, mobility=100.0):
 
 def photocurrent(f, t, rng):
     """Photocurrent (nA) behind a sample with transmission t. It oscillates with the path difference and
-    its height follows the THz field. Noise: 5 % of the height plus 0.03 nA, similar to real scans."""
+    its height follows the THz field. Noise: 5% of the height plus 0.03 nA, similar to real scans."""
     height = 20 * np.exp(-2 * f) * np.abs(t)
     signal = height * np.cos(2 * np.pi * f * PATH_DIFFERENCE / C + np.angle(t))
     return signal + rng.normal(size=f.size) * (0.05 * height + 0.03)
@@ -109,7 +109,7 @@ def write_film(folder, seed=2):
 
 def write_photocurrent(folder, seed=3):
     """Current against time, one file per pump power. The photocurrent grows with P up to 1 W and with
-    sqrt(P) above, on 1 nA of dark current. Every trace first rises; the noise is 2 %."""
+    sqrt(P) above, on 1 nA of dark current. Every trace first rises; the noise is 2%."""
     os.makedirs(folder, exist_ok=True)
     rng = np.random.default_rng(seed)
     time = np.arange(0, 60, 0.5)                            # s

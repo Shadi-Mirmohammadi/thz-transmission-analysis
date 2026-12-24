@@ -92,13 +92,12 @@ def main():
     ap.add_argument('thickness_um', type=float)
     ap.add_argument('out')
     ap.add_argument('--exclude', default='448-495,545-572', help='GHz')
-    ap.add_argument('--tonouchi', help=argparse.SUPPRESS)       # does nothing, older command lines have it
     a = ap.parse_args()
 
     f, air, sample = load_pair(a.air, a.bare)
     T = envelope(sample) / envelope(air)
     keep = (f > f[0] + 0.01) & (f < f[-1] - 0.01) & outside(f, a.exclude)
-    use = np.flatnonzero(keep)[::10]            # neighbouring points share the same moving average
+    use = np.flatnonzero(keep)[::10]            # neighboring points share the same moving average
 
     rows = []
     for name in NPAR:

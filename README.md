@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/Shadi-Mirmohammadi/thz-transmission-analysis/actions/workflows/tests.yml/badge.svg)](https://github.com/Shadi-Mirmohammadi/thz-transmission-analysis/actions/workflows/tests.yml)
 
-Python and MATLAB scripts that turn continuous-wave (photomixing) THz scans into transmission, refractive index, permittivity and conductivity between 0.2 and 1 THz. I use them for β-Ga₂O₃ slabs and for the ITO resonator arrays I fabricated on β-Ga₂O₃ ([project page](https://shadi-mirmohammadi.github.io/projects/thz-metasurface/)).
+Python and MATLAB scripts that turn continuous-wave (photomixing) THz scans into transmission, refractive index, permittivity and conductivity between 0.2 and 1 THz. I use them for β-Ga₂O₃ slabs and for the ITO resonator arrays I fabricated on β-Ga₂O₃ ([project page](https://shadi-mirmohammadi.github.io/projects/thz-metasurface/)). On synthetic scans the fits return the known conductivity within 1% between 5 and 100 S/m.
 
 ![Synthetic scans, the two fits, and fitted against known conductivity](figures/synthetic_recovery.png)
 
@@ -33,7 +33,7 @@ conductive slabs, known eps_L = 9
                 100   99.31 +- 0.19    8.984 +- 0.007
 ```
 
-The scans come from a transfer matrix, written separately from the slab formula that the fits use. The thickness guess for the low-loss slab is 10 % too high on purpose.
+The scans come from a transfer matrix, written separately from the slab formula that the fits use. The thickness guess for the low-loss slab is 10% too high on purpose.
 
 ## How it works
 
@@ -45,7 +45,7 @@ The fits compare this with a slab in air, with all echoes included (index N = n 
 t = \frac{(1-r^2)\,p}{1-r^2p^2}\,e^{-ik_0d}, \qquad r=\frac{N-1}{N+1}, \quad p=e^{iNk_0d}, \quad k_0=\frac{2\pi f}{c}
 ```
 
-- Low-loss slab (`slabfit.py`): the spacing of the transmission maxima, c/(2nd), gives n·d, and the depth of the fringes separates n from d. The fit gives n(f), κ(f) and d.
+- Low-loss slab (`slabfit.py`): the spacing of the transmission maxima, c/(2·n·d), gives n·d, and the depth of the fringes separates n from d. The fit gives n(f), κ(f) and d.
 - Conductive slab (`slab_drude_fit.py`): the echoes are weak, so the thickness is given, and the envelope and the phase are fitted together with ε = ε_L(1 + i tan δ) + iσ₀/(ωε₀(1 − iωτ)). The errors come from repeating the fit ten times, each time without one tenth of the band.
 
 ## Files
@@ -69,9 +69,9 @@ Scans are text files with the header line `Frequency (GHz)	THz Photocurrent (nA)
 ```
 python slabfit.py air.txt sample.txt 705 fit.png
 python slab_drude_fit.py air.txt sample.txt 650 out --band 0.35-0.95
-python plot_slab_fits.py figure "label=out_fit.npz" --limit "label=other_fit.npz=200"
+python plot_slab_fits.py slab_figure "label=out_fit.npz" --limit "label=other_fit.npz=200"
 python eps_models.py air.txt bare.txt 686 out
-python plot_eps_models.py out_fits.npz points.csv figure
+python plot_eps_models.py out_fits.npz points.csv eps_figure
 ```
 
 The number after the scans is the thickness in µm: a first guess for `slabfit.py`, the fixed value for the other two. Add `--eps 10.7 --amp-only` to `slab_drude_fit.py` if the phase drifted between the scans. `points.csv` holds literature values of ε′ read from a published figure (`f_THz,eps1_c,eps1_a`).
@@ -82,12 +82,12 @@ The MATLAB scripts need the Signal Processing Toolbox. File names and settings a
 
 The numbers are from synthetic scans of a 0.5 mm slab.
 
-- n·d is known to about 0.03 %, but n and d separately only to 0.2 %, because they depend on the depth of the fringes. If the THz power drifts so that the sample scan is 2 % too low, n comes out 1.7 % too high and d 1.7 % too low, with the same residual.
-- On a short scan (300 to 650 GHz) the fit can end in a neighbouring solution if the thickness guess is 20 % off.
+- n·d is known to about 0.03%, but n and d separately only to 0.2%, because they depend on the depth of the fringes. If the THz power drifts so that the sample scan is 2% too low, n comes out 1.7% too high and d 1.7% too low, with the same residual.
+- On a short scan (300 to 650 GHz) the fit can end in a neighboring solution if the thickness guess is 20% off.
 - A path drift between the two scans is read as permittivity: 50 µm turns ε_L = 9.0 into 9.5. The conductivity from the envelope alone does not change.
-- The errors of `slab_drude_fit.py` leave out what is given to it. A thickness error of 1 % changes ε_L by 1.5 %, and an error of 0.005 in the assumed tan δ changes σ₀ by 1.5 S/m.
+- The errors of `slab_drude_fit.py` leave out what is given to it. A thickness error of 1% changes ε_L by 1.5%, and an error of 0.005 in the assumed tan δ changes σ₀ by 1.5 S/m.
 - At a mobility near 100 cm²/Vs the conductivity hardly changes below 1 THz, so carrier density and mobility cannot be separated. σ₀ is fitted, and the density follows from the assumed mobility.
-- Where the signal reaches the noise, |t| comes out too high. In a strongly absorbing slab σ₀ is then too low and only a lower limit. `slab_drude_fit.py` prints a warning; `slabfit.py` does not check this.
+- Where the signal reaches the noise, |t| comes out too high. In a strongly absorbing slab σ₀ is then too low and only a lower limit. `slab_drude_fit.py` prints a warning; `slabfit.py` does not check this. Just before the warning appears, σ₀ is already about 1% too low, which is more than the printed error (99.31 ± 0.19 for 100 S/m above).
 - A small rms alone does not show that a model is right. In strongly absorbing slabs the fringes are weak and a flat line comes close, so the scripts print the rms of a flat line next to that of the fit.
 
 ## Tests

@@ -16,7 +16,7 @@ import slabfit
 from thz_common import C, PLOT_STYLE, load
 
 GREY, BLUE, ORANGE = '#8C8C8C', '#0072B2', '#D55E00'
-THICKNESS_GUESS = 550       # um, 10 % too thick on purpose
+THICKNESS_GUESS = 550       # um, 10% too thick on purpose
 
 
 def fit_low_loss_slab(folder):

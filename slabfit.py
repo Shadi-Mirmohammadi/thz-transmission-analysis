@@ -29,7 +29,7 @@ def transmission(air_path, sample_path):
 
 
 def fringe_spacing(f, T):
-    """Median distance (THz) between neighbouring fringe maxima, c/(2*n*d)."""
+    """Median distance (THz) between neighboring fringe maxima, c/(2*n*d)."""
     step = f[1] - f[0]
     smoothed = uniform_filter1d(T, round(0.008 / step))         # 8 GHz, so that noise is not counted
     peaks, _ = find_peaks(smoothed, distance=int(0.02 / step), prominence=0.03)
