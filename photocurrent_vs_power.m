@@ -123,7 +123,8 @@ if contains(name, {'no-laser', 'no laser', 'nolaser'})
     P = 0;
     return
 end
-token = regexp(name, '(\d+(?:[._]\d+)?)\s*(m?)w', 'tokens', 'once');
+% The number must not follow a letter, so sample2_100mW.csv is 100 mW.
+token = regexp(name, '(?<![a-z\d])(\d+(?:[._]\d+)?)\s*(m?)w', 'tokens', 'once');
 if isempty(token)
     P = NaN;
     return
