@@ -6,8 +6,9 @@ Model: eps(f) = eps_L*(1 + i*tand_L) + i*sigma(f)/(w*eps0), sigma(f) = sigma0/(1
 Outputs sigma0, eps_L, carrier density n = sigma0/(q*mu), kappa(f) and the power absorption
 coefficient alpha(f) = 4*pi*f*kappa/c.
 
-The sample must make the fringes closer together, as in our spectrometer. If the path drifted between
-the two scans the phase is wrong; fix eps_L and fit the envelope only (--eps 10.7 --amp-only).
+The phase fit needs a sample in the longer arm, where it brings the photocurrent fringes closer
+together. If the path drifted between the two scans the phase is wrong; then fix eps_L and fit the
+envelope only (--eps 10.7 --amp-only). The +- values do not include errors of thickness and tand_L.
 
 usage: python slab_drude_fit.py air.txt sample.txt thickness_um out_prefix
        [--band 0.22-0.95] [--exclude 440-456,545-570,742-762] [--mu 100] [--tand 0.009] [--snr 5]
@@ -24,6 +25,7 @@ from thz_common import C, analytic, load_pair, outside, slab_t, smooth
 EPS0 = 8.8541878e-12           # F/m
 Q = 1.602177e-19               # C
 MSTAR = 0.28 * 9.10938e-31     # electron effective mass of beta-Ga2O3, kg
+EPS_LIMITS = (6, 16)           # range searched for eps_L
 
 
 def eps_complex(f, eps_l, sigma0, tand, tau):
@@ -57,39 +59,45 @@ def noise_floor(f, env):
 
 
 def fit(f, T, psi, d, tand, tau, eps=None, amp_only=False):
-    """Least-squares fit of ln|t| (weight 5%) and of the phase (weight 0.1 rad).
+    """Least-squares fit of ln|t| (weight 5%) and of the phase psi (weight 0.1 rad).
 
-    The phase may be off by a constant, because a small frequency error between the two scans moves
-    all fringes by the same phase. Returns [eps_L, sigma0], their errors, |t| and phase of the model.
+    A constant phase offset is allowed, because a small frequency error between the two scans moves
+    all fringes by the same phase. Returns [eps_L, sigma0], their errors, and |t| and phase of the fit.
     """
-    def model(x):
-        eps_l, sigma0 = x if eps is None else (eps, x[0])
-        t = slab_t(f, np.sqrt(eps_complex(f, eps_l, sigma0, tand, tau)), d)
-        phase = np.unwrap(np.angle(t))
-        return np.abs(t), phase + np.mean(psi - phase)
+    def model(x):                               # x = [sigma0, eps_L], or [sigma0] if eps_L is fixed
+        eps_l = x[1] if eps is None else eps
+        t = slab_t(f, np.sqrt(eps_complex(f, eps_l, x[0], tand, tau)), d)
+        return np.abs(t), np.unwrap(np.angle(t))
 
-    def residual(x):
+    def residual(x, use=slice(None)):
         T_model, phase = model(x)
-        amplitude = np.log(T / T_model) / 0.05
-        return amplitude if amp_only else np.concatenate([amplitude, (psi - phase) / 0.1])
+        amplitude = np.log(T / T_model)[use] / 0.05
+        if amp_only:
+            return amplitude
+        difference = (psi - phase)[use]
+        return np.concatenate([amplitude, (difference - difference.mean()) / 0.1])
 
-    best = None
-    for sigma_start in (1, 10, 100, 1000):
-        for eps_start in ((9.5, 10.5, 11.5, 12.5) if eps is None else (eps,)):
-            if eps is None:
-                r = least_squares(residual, [eps_start, sigma_start], bounds=([6, 0], [16, 1e5]))
-            else:
-                r = least_squares(residual, [sigma_start], bounds=(0, 1e5))
-            if best is None or r.cost < best.cost:
-                best = r
+    starts = [[s] for s in (1, 10, 100, 1000)]
+    bounds = ([0], [1e5])
+    if eps is None:
+        starts = [[s, e] for (s,) in starts for e in (9.5, 10.5, 11.5, 12.5)]
+        bounds = ([0, EPS_LIMITS[0]], [1e5, EPS_LIMITS[1]])
+    best = min((least_squares(residual, x, bounds=bounds) for x in starts), key=lambda r: r.cost)
 
-    J = best.jac
-    cov = np.linalg.pinv(J.T @ J) * 2 * best.cost / (len(best.fun) - len(best.x))
-    err = np.sqrt(np.diag(cov))
-    x = best.x
-    if eps is not None:
-        x, err = np.array([eps, x[0]]), np.array([0, err[0]])
-    return x, err, *model(best.x)
+    # Errors: repeat the fit with one 50 GHz piece of the band left out at a time (jackknife). The
+    # points are smoothed and therefore not independent, so counting them would give far too small errors.
+    piece = ((f - f[0]) / 0.05).astype(int)
+    trials = np.array([least_squares(residual, best.x, bounds=bounds, args=(piece != i,)).x
+                       for i in np.unique(piece)])
+    k = len(trials)
+    err = np.sqrt((k - 1) / k * np.sum((trials - trials.mean(axis=0))**2, axis=0))
+
+    T_model, phase = model(best.x)
+    if eps is None:
+        p, err = best.x[::-1], err[::-1]
+    else:
+        p, err = np.array([eps, best.x[0]]), np.array([0, err[0]])
+    return p, err, T_model, phase + np.mean(psi - phase)
 
 
 def fit_scans(air_path, sample_path, thickness_um, band='0.22-0.95', exclude='440-456,545-570,742-762',
@@ -131,6 +139,8 @@ def main():
     print(f"eps_L {r['p'][0]:.2f} +- {r['err'][0]:.2f}   sigma0 {r['p'][1]:.3g} +- {r['err'][1]:.2g} S/m   "
           f"n {r['n_cm3']:.2e} cm^-3 (mu {a.mu:g})   band {r['fk'][0]:.3f}-{r['fk'][-1]:.3f} THz   "
           f"rms T {rms_T:.4f}  rms phase {rms_phase:.2f} rad   floor {r['floor']:.3f} nA")
+    if a.eps is None and min(abs(r['p'][0] - limit) for limit in EPS_LIMITS) < 0.01:
+        print('   eps_L stopped at its limit, so the phase does not fit this model: use --eps with --amp-only')
     for x in (0.3, 0.5, 0.7, 0.9):
         i = np.argmin(np.abs(r['fg'] - x))
         print(f"   {x:.1f} THz: n {r['nr'][i]:.3f}  kappa {r['kappa'][i]:.4f}  alpha {r['alpha'][i]:.1f} 1/cm")
