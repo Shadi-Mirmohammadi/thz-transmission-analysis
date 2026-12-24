@@ -87,7 +87,7 @@ The numbers are from synthetic scans of a 0.5 mm slab.
 - A path drift between the two scans is read as permittivity: 50 µm turns ε_L = 9.0 into 9.5. The conductivity from the envelope alone does not change.
 - The errors of `slab_drude_fit.py` leave out what is given to it. A thickness error of 1 % changes ε_L by 1.5 %, and an error of 0.005 in the assumed tan δ changes σ₀ by 1.5 S/m.
 - At a mobility near 100 cm²/Vs the conductivity hardly changes below 1 THz, so carrier density and mobility cannot be separated. σ₀ is fitted, and the density follows from the assumed mobility.
-- When the slab absorbs so much that the signal reaches the noise, |t| comes out too high and σ₀ too low (140 instead of 150 S/m). The script prints a warning, and σ₀ is then only a lower limit.
+- Where the signal reaches the noise, |t| comes out too high. In a strongly absorbing slab σ₀ is then too low (140 instead of 150 S/m) and only a lower limit. `slab_drude_fit.py` prints a warning; `slabfit.py` does not check this.
 - A small rms alone does not show that a model is right. In strongly absorbing slabs the fringes are weak and a flat line comes close, so the scripts print the rms of a flat line next to that of the fit.
 
 ## Tests
