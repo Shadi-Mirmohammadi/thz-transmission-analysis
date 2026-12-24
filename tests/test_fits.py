@@ -13,7 +13,7 @@ import slabfit
 from thz_common import C
 
 REPO = Path(__file__).parent.parent
-F = np.arange(0.2, 1.0, 0.00004)        # THz
+F = synthetic.FREQUENCY
 
 
 @pytest.fixture(scope='module')

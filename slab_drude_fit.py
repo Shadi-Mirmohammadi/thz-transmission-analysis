@@ -148,11 +148,12 @@ def main():
         print('   eps_L stopped at its limit: the phase does not fit, use --eps with --amp-only')
     weak = np.mean(r['steady'] < 0.9)
     if weak > 0.05:
-        print(f'   the fringe phase is unsteady in {100 * weak:.0f} % of the band, so the signal is close to '
-              'the noise:\n   |t| is too high and sigma0 too low, narrow --band or read sigma0 as a lower limit')
+        print(f'   the fringe phase is unsteady in {100 * weak:.0f} % of the band: the signal is close to the '
+              'noise,\n   |t| too high and sigma0 too low. Narrow --band or read sigma0 as a lower limit')
     for x in (0.3, 0.5, 0.7, 0.9):
         i = np.argmin(np.abs(r['fg'] - x))
-        print(f"   {x:.1f} THz: n {r['nr'][i]:.3f}  kappa {r['kappa'][i]:.4f}  alpha {r['alpha'][i]:.1f} 1/cm")
+        n, kappa, alpha = r['nr'][i], r['kappa'][i], r['alpha'][i]
+        print(f'   {x:.1f} THz: n {n:.3f}  kappa {kappa:.4f}  alpha {alpha:.1f} 1/cm')
     np.savez(a.out + '_fit.npz', **r)
 
 

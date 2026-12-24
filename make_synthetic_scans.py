@@ -18,6 +18,7 @@ import numpy as np
 
 C = 299.792458                      # speed of light, um*THz
 PATH_DIFFERENCE = 600e3             # um; the photocurrent fringes repeat every C/600 mm = 0.5 GHz
+FREQUENCY = np.arange(0.2, 1.0, 0.00004)    # THz, steps of 0.04 GHz as in the real scans
 
 THICKNESS = 500.0                   # um, all slabs
 INDEX = 3.0 + 0.010j                # low-loss slab
@@ -72,9 +73,11 @@ def write_scan(path, f, current):
                header='Frequency (GHz)\tTHz Photocurrent (nA)', comments='')
 
 
-def write_scans(folder, f=np.arange(0.2, 1.0, 0.00004), seed=1):
+def write_scans(folder, seed=1):
+    """The air scan, the low-loss slab and the conductive slabs."""
     os.makedirs(folder, exist_ok=True)
     rng = np.random.default_rng(seed)
+    f = FREQUENCY
     write_scan(f'{folder}/air.txt', f, photocurrent(f, np.ones_like(f), rng))
 
     slab = photocurrent(f, relative_to_air(f, [(INDEX, THICKNESS)]), rng)
@@ -85,7 +88,7 @@ def write_scans(folder, f=np.arange(0.2, 1.0, 0.00004), seed=1):
         write_scan(f'{folder}/conductive_{sigma}.txt', f, photocurrent(f, t, rng))
 
 
-def write_film(folder, f=np.arange(0.2, 1.0, 0.00004), seed=2):
+def write_film(folder, seed=2):
     """Scans before and after a conductivity change, and a conductivity sweep like an HFSS export."""
     os.makedirs(folder, exist_ok=True)
     rng = np.random.default_rng(seed)
@@ -95,7 +98,8 @@ def write_film(folder, f=np.arange(0.2, 1.0, 0.00004), seed=2):
         return relative_to_air(f, [(film, FILM_THICKNESS), (INDEX, THICKNESS)])
 
     for name, sigma in (('before', FILM_SIGMAS[0]), ('after', FILM_SIGMAS[-1])):
-        write_scan(f'{folder}/film_{name}.txt', f, photocurrent(f, transmission(f, sigma), rng))
+        current = photocurrent(FREQUENCY, transmission(FREQUENCY, sigma), rng)
+        write_scan(f'{folder}/film_{name}.txt', FREQUENCY, current)
     grid = np.arange(0.2, 1.0005, 0.001)
     sweep = [np.column_stack([np.full(grid.size, sigma), grid, np.abs(transmission(grid, sigma))])
              for sigma in FILM_SIGMAS]

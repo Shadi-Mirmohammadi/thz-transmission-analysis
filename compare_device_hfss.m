@@ -14,7 +14,7 @@ fringe    = 100;                    % GHz, fringe spacing c/(2*n*d) of the slab
 band      = [210 990];              % GHz, where scan and sweep are compared
 titleText = 'Synthetic film on a slab';
 
-colors = [0 114 178; 213 94 0; 0 158 115; 204 121 167; 140 140 140]/255;
+colors = [0 114 178; 213 94 0; 0 158 115; 204 121 167; 230 159 0; 86 180 233; 140 140 140]/255;
 
 %% Measured transmission, smoothed over 50 points (2 GHz)
 for i = 1:2
@@ -50,7 +50,8 @@ for i = 1:2
 end
 
 %% Mean transmission in steps of 100 GHz
-for low = 100*ceil(band(1)/100 - 0.5):100:band(2) - 50
+edges = 100*round(band/100);
+for low = edges(1):100:edges(2) - 100
     means = cellfun(@(f, T) mean(T(f >= low & f < low + 100)), f, T);
     fprintf('%d-%d GHz: %s %.3f, %s %.3f, change %+.3f\n', low, low + 100, scanNames{1}, means(1), ...
         scanNames{2}, means(2), means(2) - means(1))
@@ -72,7 +73,8 @@ average = @(f, T) movmean(T, round(fringe/mean(diff(f))), 'Endpoints', 'fill');
 figure('Color', 'w', 'Position', [100 100 860 500]); hold on; box on; grid on
 plot(f{2}, average(f{2}, T{2}), 'k', 'LineWidth', 1.8, 'DisplayName', scanNames{2})
 for k = 1:numel(sigma)
-    plot(fSweep{k}, average(fSweep{k}, TSweep{k}), '--', 'Color', colors(k, :), 'LineWidth', 1.8, ...
+    color = colors(mod(k - 1, size(colors, 1)) + 1, :);
+    plot(fSweep{k}, average(fSweep{k}, TSweep{k}), '--', 'Color', color, 'LineWidth', 1.8, ...
         'DisplayName', sprintf('sweep, %d S/m', sigma(k)))
 end
 xlabel('Frequency (GHz)'); ylabel('Transmission |t|, fringe average'); title(titleText)

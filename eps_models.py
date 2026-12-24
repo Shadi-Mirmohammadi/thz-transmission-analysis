@@ -91,7 +91,8 @@ def main():
     ap.add_argument('bare')
     ap.add_argument('thickness_um', type=float)
     ap.add_argument('out')
-    ap.add_argument('--exclude', default='448-495,545-572')
+    ap.add_argument('--exclude', default='448-495,545-572', help='GHz')
+    ap.add_argument('--tonouchi', help=argparse.SUPPRESS)       # does nothing, older command lines have it
     a = ap.parse_args()
 
     f, air, sample = load_pair(a.air, a.bare)
