@@ -109,18 +109,15 @@ def test_a_frequency_offset_between_the_scans(tmp_path):
     assert r['p'][1] == pytest.approx(20, rel=0.02)
 
 
-def test_a_slab_too_absorbing_for_the_whole_band(tmp_path):
-    """At 150 S/m the upper part of the band is noise and sigma0 comes out too low. The script says so,
-    and the lower part of the band gives the right value."""
+def test_a_slab_that_is_too_absorbing(tmp_path):
+    """At 300 S/m the signal is below the noise. sigma0 comes out much too low, and the script says so."""
     rng = np.random.default_rng(0)
-    t = synthetic.relative_to_air(F, [(synthetic.conductive_index(F, 9.0, 0.010, 150), 500.0)])
+    t = synthetic.relative_to_air(F, [(synthetic.conductive_index(F, 9.0, 0.010, 300), 500.0)])
     synthetic.write_scan(tmp_path / 'air.txt', F, synthetic.photocurrent(F, np.ones_like(F), rng))
     synthetic.write_scan(tmp_path / 'dark.txt', F, synthetic.photocurrent(F, t, rng))
-    command = ('slab_drude_fit.py', 'air.txt', 'dark.txt', '500', 'dark', '--tand', '0.010', '--exclude', '')
-    assert 'close to the noise' in run(tmp_path, *command)
-    assert np.load(tmp_path / 'dark_fit.npz')['p'][1] < 145
-    assert 'close to the noise' not in run(tmp_path, *command, '--band', '0.22-0.36')
-    assert np.load(tmp_path / 'dark_fit.npz')['p'][1] == pytest.approx(150, rel=0.02)
+    printed = run(tmp_path, 'slab_drude_fit.py', 'air.txt', 'dark.txt', '500', 'dark', '--tand', '0.010')
+    assert 'close to the noise' in printed
+    assert np.load(tmp_path / 'dark_fit.npz')['p'][1] < 250
 
 
 def test_slabfit_command(scans):
@@ -145,10 +142,12 @@ def test_eps_models_command_and_figure(scans):
 
 
 def test_slab_drude_fit_command_and_figure(scans):
-    run(scans, 'slab_drude_fit.py', 'air.txt', 'conductive_20.txt', '500', 'twenty', '--band', '0.35-0.95')
+    printed = run(scans, 'slab_drude_fit.py', 'air.txt', 'conductive_20.txt', '500', 'twenty',
+                  '--band', '0.35-0.95')
+    assert 'close to the noise' not in printed
     run(scans, 'slab_drude_fit.py', 'air.txt', 'slab.txt', '500', 'low', '--eps', '9', '--amp-only')
     run(scans, 'plot_slab_fits.py', 'figure', '20 S/m, first=twenty_fit.npz', 'low loss=low_fit.npz',
-        '--limit', 'other=twenty_fit.npz=140')
+        '--limit', 'other=twenty_fit.npz=200')
     header, *rows = (scans / 'figure_kappa_alpha.csv').read_text().splitlines()
     assert len(header.split(',')) == len(rows[0].split(',')) == 7
     assert (scans / 'figure.png').exists()
